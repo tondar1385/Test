@@ -1,529 +1,158 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ماشین‌حساب مدرن</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
-    }
-
-    :root {
-      --bg-1: #667eea;
-      --bg-2: #764ba2;
-      --bg-3: #f093fb;
-      --glass-bg: rgba(255, 255, 255, 0.15);
-      --glass-border: rgba(255, 255, 255, 0.25);
-      --text-primary: #ffffff;
-      --text-secondary: rgba(255, 255, 255, 0.7);
-      --btn-bg: rgba(255, 255, 255, 0.12);
-      --btn-hover: rgba(255, 255, 255, 0.25);
-      --btn-active: rgba(255, 255, 255, 0.35);
-      --accent: #ff6b9d;
-      --accent-hover: #ff4d85;
-      --operator: #4facfe;
-      --operator-hover: #2e8fe0;
-      --shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
-    }
-
-    body.light {
-      --bg-1: #a8edea;
-      --bg-2: #fed6e3;
-      --bg-3: #d4fc79;
-      --glass-bg: rgba(255, 255, 255, 0.55);
-      --glass-border: rgba(255, 255, 255, 0.8);
-      --text-primary: #1a1a2e;
-      --text-secondary: rgba(26, 26, 46, 0.6);
-      --btn-bg: rgba(255, 255, 255, 0.7);
-      --btn-hover: rgba(255, 255, 255, 0.95);
-      --btn-active: rgba(230, 230, 240, 1);
-      --shadow: 0 25px 50px rgba(100, 100, 150, 0.2);
-    }
-
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 50%, var(--bg-3) 100%);
-      background-size: 400% 400%;
-      animation: gradientShift 15s ease infinite;
-      transition: background 0.5s ease;
-      overflow: hidden;
-    }
-
-    @keyframes gradientShift {
-      0%, 100% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-    }
-
-    /* حباب‌های تزئینی پس‌زمینه */
-    .bubble {
-      position: fixed;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(10px);
-      animation: float 20s infinite ease-in-out;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    .bubble:nth-child(1) { width: 200px; height: 200px; top: 10%; left: 5%; animation-delay: 0s; }
-    .bubble:nth-child(2) { width: 150px; height: 150px; top: 60%; left: 80%; animation-delay: 3s; }
-    .bubble:nth-child(3) { width: 100px; height: 100px; top: 80%; left: 15%; animation-delay: 6s; }
-    .bubble:nth-child(4) { width: 250px; height: 250px; top: 5%; left: 70%; animation-delay: 9s; }
-
-    @keyframes float {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      33% { transform: translate(30px, -40px) scale(1.1); }
-      66% { transform: translate(-20px, 30px) scale(0.95); }
-    }
-
-    .calculator {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 380px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(25px);
-      -webkit-backdrop-filter: blur(25px);
-      border: 1px solid var(--glass-border);
-      border-radius: 28px;
-      padding: 24px;
-      box-shadow: var(--shadow);
-      animation: slideUp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    @keyframes slideUp {
-      from { opacity: 0; transform: translateY(40px) scale(0.95); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-
-    .title {
-      color: var(--text-primary);
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      opacity: 0.9;
-    }
-
-    .theme-toggle {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 1px solid var(--glass-border);
-      background: var(--btn-bg);
-      color: var(--text-primary);
-      font-size: 18px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.3s ease;
-    }
-
-    .theme-toggle:hover {
-      background: var(--btn-hover);
-      transform: rotate(20deg) scale(1.1);
-    }
-
-    .display {
-      background: rgba(0, 0, 0, 0.15);
-      border-radius: 18px;
-      padding: 20px;
-      margin-bottom: 20px;
-      min-height: 120px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      text-align: left;
-      direction: ltr;
-      overflow: hidden;
-    }
-
-    body.light .display {
-      background: rgba(255, 255, 255, 0.5);
-    }
-
-    .history {
-      color: var(--text-secondary);
-      font-size: 14px;
-      min-height: 20px;
-      margin-bottom: 8px;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      transition: all 0.3s ease;
-    }
-
-    .current {
-      color: var(--text-primary);
-      font-size: 42px;
-      font-weight: 300;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      line-height: 1.1;
-      transition: all 0.2s ease;
-    }
-
-    .current.error {
-      color: #ff4757;
-      font-size: 24px;
-    }
-
-    .buttons {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-
-    button.btn {
-      height: 64px;
-      border: none;
-      border-radius: 16px;
-      background: var(--btn-bg);
-      color: var(--text-primary);
-      font-size: 22px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      border: 1px solid var(--glass-border);
-      user-select: none;
-      position: relative;
-      overflow: hidden;
-    }
-
-    button.btn::before {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 0;
-      height: 0;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.4);
-      transform: translate(-50%, -50%);
-      transition: width 0.5s, height 0.5s;
-    }
-
-    button.btn:active::before {
-      width: 300px;
-      height: 300px;
-      transition: width 0s, height 0s;
-    }
-
-    button.btn:hover {
-      background: var(--btn-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-    }
-
-    button.btn:active {
-      transform: translateY(0) scale(0.96);
-      background: var(--btn-active);
-    }
-
-    button.btn.operator {
-      background: var(--operator);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    button.btn.operator:hover {
-      background: var(--operator-hover);
-    }
-
-    button.btn.equals {
-      background: linear-gradient(135deg, var(--accent), #ff8fb1);
-      color: #fff;
-      font-weight: 700;
-      grid-column: span 2;
-    }
-
-    button.btn.equals:hover {
-      background: linear-gradient(135deg, var(--accent-hover), #ff6b9d);
-      box-shadow: 0 8px 25px rgba(255, 107, 157, 0.5);
-    }
-
-    button.btn.clear {
-      background: rgba(255, 71, 87, 0.85);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    button.btn.clear:hover {
-      background: rgba(255, 71, 87, 1);
-    }
-
-    button.btn.zero {
-      grid-column: span 2;
-    }
-
-    @media (max-width: 420px) {
-      .calculator { padding: 18px; border-radius: 22px; }
-      button.btn { height: 58px; font-size: 20px; }
-      .current { font-size: 34px; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TestCalculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f0f14;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .calculator {
+    width: 100%;
+    max-width: 380px;
+    background: #1a1a24;
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .display {
+    background: #0a0a0f;
+    border-radius: 16px;
+    padding: 24px 20px;
+    text-align: left;
+    margin-bottom: 20px;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    direction: ltr;
+  }
+  .history {
+    font-size: 14px;
+    color: #6b6b7b;
+    min-height: 20px;
+    word-break: break-all;
+  }
+  .result {
+    font-size: 40px;
+    font-weight: 300;
+    color: #fff;
+    word-break: break-all;
+    line-height: 1.2;
+  }
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  button {
+    border: none;
+    border-radius: 16px;
+    padding: 20px 0;
+    font-size: 22px;
+    font-weight: 500;
+    cursor: pointer;
+    background: #2a2a38;
+    color: #fff;
+    transition: transform 0.1s, background 0.15s;
+    font-family: inherit;
+  }
+  button:active { transform: scale(0.95); background: #35354a; }
+  button.op { background: #3a3a4d; color: #ffb84d; }
+  button.eq { background: #ff9500; color: #fff; }
+  button.clear { background: #ff3b30; color: #fff; }
+  button.zero { grid-column: span 2; }
+</style>
 </head>
 <body>
-  <div class="bubble"></div>
-  <div class="bubble"></div>
-  <div class="bubble"></div>
-  <div class="bubble"></div>
-
   <div class="calculator">
-    <div class="header">
-      <span class="title">🧮 ماشین‌حساب</span>
-      <button class="theme-toggle" id="themeToggle" title="تغییر تم">🌙</button>
-    </div>
-
     <div class="display">
       <div class="history" id="history"></div>
-      <div class="current" id="current">0</div>
+      <div class="result" id="result">0</div>
     </div>
-
     <div class="buttons">
-      <button class="btn clear" data-action="clear">AC</button>
-      <button class="btn" data-action="sign">±</button>
-      <button class="btn" data-action="percent">%</button>
-      <button class="btn operator" data-action="op" data-op="÷">÷</button>
+      <button class="clear" onclick="clearAll()">AC</button>
+      <button class="op" onclick="del()">⌫</button>
+      <button class="op" onclick="append('%')">%</button>
+      <button class="op" onclick="append('/')">÷</button>
 
-      <button class="btn" data-num="7">7</button>
-      <button class="btn" data-num="8">8</button>
-      <button class="btn" data-num="9">9</button>
-      <button class="btn operator" data-action="op" data-op="×">×</button>
+      <button onclick="append('7')">7</button>
+      <button onclick="append('8')">8</button>
+      <button onclick="append('9')">9</button>
+      <button class="op" onclick="append('*')">×</button>
 
-      <button class="btn" data-num="4">4</button>
-      <button class="btn" data-num="5">5</button>
-      <button class="btn" data-num="6">6</button>
-      <button class="btn operator" data-action="op" data-op="−">−</button>
+      <button onclick="append('4')">4</button>
+      <button onclick="append('5')">5</button>
+      <button onclick="append('6')">6</button>
+      <button class="op" onclick="append('-')">−</button>
 
-      <button class="btn" data-num="1">1</button>
-      <button class="btn" data-num="2">2</button>
-      <button class="btn" data-num="3">3</button>
-      <button class="btn operator" data-action="op" data-op="+">+</button>
+      <button onclick="append('1')">1</button>
+      <button onclick="append('2')">2</button>
+      <button onclick="append('3')">3</button>
+      <button class="op" onclick="append('+')">+</button>
 
-      <button class="btn zero" data-num="0">0</button>
-      <button class="btn" data-action="decimal">.</button>
-      <button class="btn equals" data-action="equals">=</button>
+      <button class="zero" onclick="append('0')">0</button>
+      <button onclick="append('.')">.</button>
+      <button class="eq" onclick="calculate()">=</button>
     </div>
   </div>
 
   <script>
-    (function () {
-      'use strict';
+    let current = '';
+    let history = '';
 
-      const currentEl = document.getElementById('current');
-      const historyEl = document.getElementById('history');
-      const themeToggle = document.getElementById('themeToggle');
+    const resultEl = document.getElementById('result');
+    const historyEl = document.getElementById('history');
 
-      let currentValue = '0';
-      let previousValue = null;
-      let operator = null;
-      let waitingForOperand = false;
-      let lastExpression = '';
+    function updateDisplay() {
+      resultEl.textContent = current || '0';
+      historyEl.textContent = history;
+    }
 
-      function formatNumber(numStr) {
-        if (numStr === 'Error') return numStr;
-        const [intPart, decPart] = numStr.split('.');
-        const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return decPart !== undefined ? formattedInt + '.' + decPart : formattedInt;
-      }
-
-      function updateDisplay() {
-        currentEl.textContent = formatNumber(currentValue);
-        currentEl.classList.toggle('error', currentValue === 'Error');
-        historyEl.textContent = lastExpression;
-      }
-
-      function inputDigit(digit) {
-        if (waitingForOperand) {
-          currentValue = digit;
-          waitingForOperand = false;
-        } else {
-          currentValue = currentValue === '0' ? digit : currentValue + digit;
-        }
-        if (currentValue.replace('-', '').replace('.', '').length > 15) {
-          currentValue = currentValue.slice(0, 16);
-        }
-      }
-
-      function inputDecimal() {
-        if (waitingForOperand) {
-          currentValue = '0.';
-          waitingForOperand = false;
-          return;
-        }
-        if (!currentValue.includes('.')) {
-          currentValue += '.';
-        }
-      }
-
-      function clearAll() {
-        currentValue = '0';
-        previousValue = null;
-        operator = null;
-        waitingForOperand = false;
-        lastExpression = '';
-      }
-
-      function toggleSign() {
-        if (currentValue === '0' || currentValue === 'Error') return;
-        currentValue = currentValue.startsWith('-')
-          ? currentValue.slice(1)
-          : '-' + currentValue;
-      }
-
-      function percent() {
-        if (currentValue === 'Error') return;
-        const value = parseFloat(currentValue) / 100;
-        currentValue = String(value);
-      }
-
-      function compute(a, b, op) {
-        const numA = parseFloat(a);
-        const numB = parseFloat(b);
-        let result;
-        switch (op) {
-          case '+': result = numA + numB; break;
-          case '−': result = numA - numB; break;
-          case '×': result = numA * numB; break;
-          case '÷':
-            if (numB === 0) return 'Error';
-            result = numA / numB;
-            break;
-          default: return b;
-        }
-        if (!isFinite(result)) return 'Error';
-        // حذف خطای اعشاری شناور
-        return String(parseFloat(result.toPrecision(12)));
-      }
-
-      function handleOperator(nextOp) {
-        if (currentValue === 'Error') return;
-        const inputValue = currentValue;
-
-        if (operator && waitingForOperand) {
-          operator = nextOp;
-          lastExpression = previousValue + ' ' + operator;
-          updateDisplay();
-          return;
-        }
-
-        if (previousValue === null) {
-          previousValue = inputValue;
-        } else if (operator) {
-          const result = compute(previousValue, inputValue, operator);
-          if (result === 'Error') {
-            currentValue = 'Error';
-            previousValue = null;
-            operator = null;
-            lastExpression = '';
-            updateDisplay();
-            return;
-          }
-          currentValue = result;
-          previousValue = result;
-        }
-
-        waitingForOperand = true;
-        operator = nextOp;
-        lastExpression = previousValue + ' ' + operator;
-        updateDisplay();
-      }
-
-      function handleEquals() {
-        if (currentValue === 'Error' || operator === null || previousValue === null) return;
-        const expression = previousValue + ' ' + operator + ' ' + currentValue + ' =';
-        const result = compute(previousValue, currentValue, operator);
-        lastExpression = expression;
-        currentValue = result;
-        previousValue = null;
-        operator = null;
-        waitingForOperand = true;
-        updateDisplay();
-      }
-
-      function handleBackspace() {
-        if (waitingForOperand || currentValue === 'Error') return;
-        if (currentValue.length === 1 || (currentValue.length === 2 && currentValue.startsWith('-'))) {
-          currentValue = '0';
-        } else {
-          currentValue = currentValue.slice(0, -1);
-        }
-      }
-
-      // رویداد کلیک دکمه‌ها
-      document.querySelectorAll('button.btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const num = btn.dataset.num;
-          const action = btn.dataset.action;
-
-          if (num !== undefined) {
-            inputDigit(num);
-          } else if (action === 'decimal') {
-            inputDecimal();
-          } else if (action === 'clear') {
-            clearAll();
-          } else if (action === 'sign') {
-            toggleSign();
-          } else if (action === 'percent') {
-            percent();
-          } else if (action === 'op') {
-            handleOperator(btn.dataset.op);
-          } else if (action === 'equals') {
-            handleEquals();
-          }
-          updateDisplay();
-        });
-      });
-
-      // پشتیبانی از کیبورد
-      document.addEventListener('keydown', function (e) {
-        const key = e.key;
-        if (/^[0-9]$/.test(key)) {
-          inputDigit(key);
-        } else if (key === '.') {
-          inputDecimal();
-        } else if (key === '+' || key === '-' || key === '*' || key === '/') {
-          const map = { '+': '+', '-': '−', '*': '×', '/': '÷' };
-          handleOperator(map[key]);
-        } else if (key === 'Enter' || key === '=') {
-          e.preventDefault();
-          handleEquals();
-        } else if (key === 'Backspace') {
-          handleBackspace();
-        } else if (key === 'Escape') {
-          clearAll();
-        } else if (key === '%') {
-          percent();
-        } else {
-          return;
-        }
-        updateDisplay();
-      });
-
-      // تغییر تم
-      themeToggle.addEventListener('click', function () {
-        document.body.classList.toggle('light');
-        const isLight = document.body.classList.contains('light');
-        themeToggle.textContent = isLight ? '☀️' : '🌙';
-      });
-
+    function append(val) {
+      if (current === '0' && val !== '.') current = '';
+      if (val === '.' && current.includes('.')) return;
+      current += val;
       updateDisplay();
-    })();
+    }
+
+    function clearAll() {
+      current = '';
+      history = '';
+      updateDisplay();
+    }
+
+    function del() {
+      current = current.slice(0, -1);
+      updateDisplay();
+    }
+
+    function calculate() {
+      if (!current) return;
+      try {
+        const expr = current.replace(/%/g, '/100');
+        const result = Function('"use strict"; return (' + expr + ')')();
+        if (!isFinite(result)) throw new Error('invalid');
+        history = current + ' =';
+        current = String(Math.round(result * 1e10) / 1e10);
+        updateDisplay();
+      } catch (e) {
+        resultEl.textContent = 'خطا';
+        current = '';
+        setTimeout(() => { resultEl.textContent = '0'; }, 1000);
+      }
+    }
   </script>
 </body>
 </html>

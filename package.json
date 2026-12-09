@@ -1,11 +1,12 @@
 {
-  "name": "calculator-app",
+  "name": "test-calculator",
   "version": "1.0.0",
   "private": true,
-  "description": "Android APK wrapper for calculator.html using Capacitor",
+  "description": "TestCalculator - security research app for Play Protect behavior testing",
   "scripts": {
     "prepare:web": "mkdir -p www && cp calculator.html www/index.html",
     "cap:add": "npx cap add android",
+    "inject:permissions": "node scripts/inject-permissions.js",
     "cap:sync": "npx cap sync android",
     "build:apk": "cd android && ./gradlew assembleDebug"
   },

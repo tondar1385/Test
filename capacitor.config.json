@@ -1,6 +1,6 @@
 {
-  "appId": "com.tondar1385.calculator",
-  "appName": "Calculator",
+  "appId": "com.test.calculator",
+  "appName": "TestCalculator",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
