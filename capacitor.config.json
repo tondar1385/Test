@@ -1,0 +1,11 @@
+{
+  "appId": "com.tondar1385.calculator",
+  "appName": "Calculator",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
