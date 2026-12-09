@@ -1,146 +1,191 @@
 // supabase/functions/github-commit/index.ts
-// Edge Function برای ساخت/به‌روزرسانی فایل در مخزن گیت‌هاب
-// با پشتیبانی از مخازن خالی (auto-init با README.md)
+// Supabase Edge Function: commit a file to a GitHub repository.
+// Handles empty repositories by initializing them with a README first.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 
 const GITHUB_API = "https://api.github.com";
+const REQUEST_TIMEOUT_MS = 10_000;
 const DEFAULT_BRANCH = "main";
+const INIT_FILE = "README.md";
+const INIT_CONTENT = "# Repository\n\nInitialized automatically by Bilt-Agent.\n";
 
-interface CommitRequest {
-  owner: string;
-  repo: string;
-  branch?: string;
-  path: string;
-  content: string;
-  commitMessage: string;
-}
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
-/** تبدیل رشته UTF-8 به Base64 (سازگار با فارسی و ایموجی) */
-function toBase64(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary);
-}
-
-/** درخواست به GitHub API با هدرهای استاندارد */
-async function gh(url: string, token: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "Bilt-Agent",
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-/** بررسی خالی بودن مخزن (size === 0 یعنی هیچ کامیتی ندارد) */
-async function isRepoEmpty(owner: string, repo: string, token: string): Promise<boolean> {
-  const res = await gh(`${GITHUB_API}/repos/${owner}/${repo}`, token);
-  if (!res.ok) {
-    throw new Error(`repo lookup failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  return data.size === 0;
+function toBase64(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
 }
 
-/** مقداردهی اولیه مخزن خالی با ساخت README.md (اولین کامیت) */
-async function initializeRepo(
-  owner: string,
-  repo: string,
-  branch: string,
-  token: string,
-): Promise<void> {
-  const readme = `# ${repo}\n\n> این مخزن به‌صورت خودکار توسط **Bilt-Agent** مقداردهی اولیه شد.\n`;
-  const res = await gh(`${GITHUB_API}/repos/${owner}/${repo}/contents/README.md`, token, {
+function encodePath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+async function ghFetch(url: string, token: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Bilt-Agent",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") {
+      throw new Error(`GitHub request timed out after ${REQUEST_TIMEOUT_MS}ms: ${url}`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function isRepoEmpty(owner: string, repo: string, token: string): Promise<boolean> {
+  const res = await ghFetch(`${GITHUB_API}/repos/${owner}/${repo}`, token);
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Repo lookup failed (${res.status}): ${text}`);
+  }
+  const data = await res.json();
+  return (data.size ?? 0) === 0;
+}
+
+async function initRepo(owner: string, repo: string, token: string, branch: string): Promise<void> {
+  const res = await ghFetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${INIT_FILE}`, token, {
     method: "PUT",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message: "chore: initialize repository",
-      content: toBase64(readme),
+      content: toBase64(INIT_CONTENT),
       branch,
     }),
   });
   if (!res.ok) {
-    throw new Error(`init failed: ${res.status} ${await res.text()}`);
+    const text = await res.text();
+    throw new Error(`Repo init failed (${res.status}): ${text}`);
   }
+  await res.text();
 }
 
-/** گرفتن SHA فایل موجود (برای update) — اگر نبود undefined برمی‌گرداند */
+async function ensureRepoInitialized(
+  owner: string,
+  repo: string,
+  token: string,
+  branch: string,
+  targetPath: string,
+): Promise<boolean> {
+  if (targetPath === INIT_FILE) return false;
+  if (await isRepoEmpty(owner, repo, token)) {
+    await initRepo(owner, repo, token, branch);
+    return true;
+  }
+  return false;
+}
+
 async function getFileSha(
   owner: string,
   repo: string,
   path: string,
-  branch: string,
   token: string,
-): Promise<string | undefined> {
-  const res = await gh(
-    `${GITHUB_API}/repos/${owner}/${repo}/contents/${path}?ref=${branch}`,
+  branch: string,
+): Promise<string | null> {
+  const res = await ghFetch(
+    `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(branch)}`,
     token,
   );
-  if (res.status === 404) return undefined;
-  if (!res.ok) {
-    throw new Error(`file lookup failed: ${res.status} ${await res.text()}`);
-  }
+  if (res.status === 404) return null;
+  if (!res.ok) return null;
   const data = await res.json();
-  return data.sha;
+  return typeof data.sha === "string" ? data.sha : null;
 }
 
-/** منطق اصلی: init در صورت خالی بودن، سپس ساخت/به‌روزرسانی فایل */
-async function putFile(req: CommitRequest, token: string) {
-  const branch = req.branch ?? DEFAULT_BRANCH;
+async function putFile(
+  owner: string,
+  repo: string,
+  path: string,
+  content: string,
+  message: string,
+  token: string,
+  branch: string,
+): Promise<{ commit?: { sha?: string } }> {
+  const sha = await getFileSha(owner, repo, path, token, branch);
+  const body: Record<string, unknown> = {
+    message,
+    content: toBase64(content),
+    branch,
+  };
+  if (sha) body.sha = sha;
 
-  // 1) اگر مخزن خالی است، ابتدا با README مقداردهی اولیه کن
-  if (await isRepoEmpty(req.owner, req.repo, token)) {
-    await initializeRepo(req.owner, req.repo, branch, token);
-  }
-
-  // 2) اگر فایل از قبل وجود دارد، SHA آن را بگیر (برای update)
-  const sha = await getFileSha(req.owner, req.repo, req.path, branch, token);
-
-  // 3) فایل اصلی را بساز/به‌روزرسانی کن
-  const res = await gh(
-    `${GITHUB_API}/repos/${req.owner}/${req.repo}/contents/${req.path}`,
+  const res = await ghFetch(
+    `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodePath(path)}`,
     token,
     {
       method: "PUT",
-      body: JSON.stringify({
-        message: req.commitMessage,
-        content: toBase64(req.content),
-        branch,
-        ...(sha ? { sha } : {}),
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     },
   );
-
   if (!res.ok) {
-    throw new Error(`commit failed: ${res.status} ${await res.text()}`);
+    const text = await res.text();
+    throw new Error(`Commit failed (${res.status}): ${text}`);
   }
-  return await res.json();
+  return res.json();
 }
 
 serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
   try {
     const token = Deno.env.get("GITHUB_TOKEN");
-    if (!token) throw new Error("GITHUB_TOKEN env var is missing");
+    if (!token) throw new Error("GITHUB_TOKEN secret is not configured");
 
-    const body = (await req.json()) as CommitRequest;
-    if (!body.owner || !body.repo || !body.path || !body.commitMessage) {
-      throw new Error("owner, repo, path and commitMessage are required");
+    const payload = await req.json();
+    const { owner, repo, path, content, message, branch = DEFAULT_BRANCH } = payload ?? {};
+
+    if (!owner || !repo || !path || typeof content !== "string") {
+      return json({ error: "Missing required fields: owner, repo, path, content" }, 400);
     }
 
-    const result = await putFile(body, token);
-    return new Response(JSON.stringify({ ok: true, result }), {
-      headers: { "Content-Type": "application/json" },
+    const initialized = await ensureRepoInitialized(owner, repo, token, branch, path);
+
+    const result = await putFile(
+      owner,
+      repo,
+      path,
+      content,
+      message || `chore: update ${path}`,
+      token,
+      branch,
+    );
+
+    return json({
+      ok: true,
+      initialized,
+      path,
+      commit: result?.commit?.sha ?? null,
     });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ ok: false, error: (err as Error).message }),
-      { status: 500, headers: { "Content-Type": "application/json" } },
-    );
+    const msg = err instanceof Error ? err.message : String(err);
+    return json({ error: msg }, 500);
   }
 });
